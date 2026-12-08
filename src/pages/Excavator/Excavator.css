@@ -98,3 +98,34 @@
     font-size: 0.95rem;
   }
 }
+
+.excavator-status {
+  text-align: center;
+}
+
+.excavator-summaries {
+  display: grid;
+  gap: 1rem;
+}
+
+.excavator-table-img-wrap,
+.excavator-card {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.excavator-carousel {
+  width: 100%;
+  min-width: 0;
+  --swiper-theme-color: #006400;
+  --swiper-navigation-size: 24px;
+}
+
+.excavator-carousel .swiper-slide img {
+  display: block;
+  margin-inline: auto;
+}
+
+.excavator-card img {
+  object-fit: contain;
+}

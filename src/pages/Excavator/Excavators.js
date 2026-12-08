@@ -1,79 +1,98 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Swiper, SwiperSlide } from "swiper/react";
+import { A11y, Navigation, Pagination } from "swiper/modules";
+import "swiper/css";
+import "swiper/css/navigation";
+import "swiper/css/pagination";
 import "./Excavator.css";
-import images from "../../assets/excavator/image";
-import SummaryTable from "../../assets/excavator/總表.jpg"
 
-const excavatorData = {
-  large: [
-    { src: images.img1, label: "500型怪手(含31米伸縮臂)" },
-    { src: images.img2, label: "450型怪手(含22米伸縮臂)" },
-    { src: images.img3, label: "370型怪手" },
-    { src: images.img4, label: "300型怪手(含短手及破碎機)" },
-    { src: images.img5, label: "200型怪手" },
-    { src: images.img6, label: "200型怪手(含短手頑皮豹、破碎機、鋼牙、蝴蝶剪)" },
-  ],
-  small: [
-    { src: images.img7, label: "130型怪手(短手頑皮豹)" },
-    { src: images.img8, label: "110型怪手(短手頑皮豹)" },
-    { src: images.img9, label: "55型怪手(含破碎機)" },
-    { src: images.img10, label: "40型怪手(含破碎機)" },
-    { src: images.img11, label: "40型怪手(含破碎機)" },
-    { src: images.img12, label: "17型怪手(含破碎機)" },
-  ],
-  other: [
-    { src: images.img13, label: "470裝載機" },
-    { src: images.img14, label: "13噸壓路機" },
-    { src: images.img15, label: "小山貓" },
-    { src: images.img16, label: "推土機" },
-    { src: images.img17, label: "小壓路機" },
-    { src: images.img18, label: "鏟裝機" },
-  ],
+const endpoint = "https://yifeng-admin.pages.dev/api/equipment-rentals";
+const categories = {
+  summary: "總表",
+  large: "大型怪手",
+  small: "小型怪手",
+  other: "其他器具",
 };
 
-const Excavator = () => {
+function RentalPhotos({ item }) {
+  const image = ({ url, alt }) => <img src={url} alt={alt || item.label} loading="lazy" />;
+  if (item.images.length === 1) return image(item.images[0]);
+  return (
+    <Swiper
+      className="excavator-carousel"
+      modules={[A11y, Navigation, Pagination]}
+      navigation
+      pagination={{ clickable: true }}
+      rewind
+      a11y={{
+        prevSlideMessage: "上一張",
+        nextSlideMessage: "下一張",
+        paginationBulletMessage: "前往第 {{index}} 張",
+      }}
+      aria-label={item.label + "照片"}
+    >
+      {item.images.map((photo, index) => (
+        <SwiperSlide key={index}>{image(photo)}</SwiperSlide>
+      ))}
+    </Swiper>
+  );
+}
+
+export default function Excavator() {
   const [tab, setTab] = useState("summary");
+  const [rentals, setRentals] = useState(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(false);
+    async function load() {
+      try {
+        const response = await fetch(endpoint, { signal: controller.signal });
+        if (!response.ok) throw new Error("Rental request failed");
+        const result = await response.json();
+        if (!Array.isArray(result.rentals)) throw new Error("Invalid rental data");
+        if (!controller.signal.aborted) setRentals(result.rentals);
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [attempt]);
+
+  const activeRentals = rentals?.filter((item) => item.category === tab);
+
   return (
     <div className="excavator-container">
       <div className="excavator-tabs">
-        <button className={tab === "summary" ? "active" : ""} onClick={() => setTab("summary")}>
-          總表
-        </button>
-        <button className={tab === "large" ? "active" : ""} onClick={() => setTab("large")}>
-          大型怪手
-        </button>
-        <button className={tab === "small" ? "active" : ""} onClick={() => setTab("small")}>
-          小型怪手
-        </button>
-        <button className={tab === "other" ? "active" : ""} onClick={() => setTab("other")}>
-          其他器具
-        </button>
-      </div>
-      <h2 className="excavator-title">
-        機具租賃｜{tab === "summary" ?"總表": tab === "large" ? "大型怪手" : tab === "small" ? "小型怪手" : "其他器具"}
-      </h2>
-      
-      {tab ==="summary"?(
-        <div className="excavator-table-img-wrap">
-                <img
-                        src={SummaryTable}
-                        alt="summarytable"
-                    />
-          
-         </div> 
-      ):(
-      <div className="excavator-grid">
-        
-        {excavatorData[tab].map((item, index) => (
-          <div className="excavator-card" key={index}>
-            <img src={item.src} alt={item.label} loading="lazy" />
-            <p>{item.label}</p>
-          </div>
+        {Object.entries(categories).map(([key, label]) => (
+          <button key={key} type="button" className={tab === key ? "active" : ""}
+            aria-pressed={tab === key} onClick={() => setTab(key)}>
+            {label}
+          </button>
         ))}
       </div>
+      <h2 className="excavator-title">機具租賃｜{categories[tab]}</h2>
+      {error ? (
+        <div className="excavator-status" role="alert">
+          無法載入機具租賃資料 <button type="button" onClick={() => setAttempt(attempt + 1)}>重試</button>
+        </div>
+      ) : !activeRentals ? (
+        <p className="excavator-status" role="status">載入中…</p>
+      ) : activeRentals.length === 0 ? (
+        <p className="excavator-status">此分類目前沒有資料。</p>
+      ) : (
+        <div className={tab === "summary" ? "excavator-summaries" : "excavator-grid"}>
+          {activeRentals.map((item) => (
+            <article key={item.id} className={tab === "summary" ? "excavator-table-img-wrap" : "excavator-card"}>
+              <RentalPhotos item={item} />
+              {tab !== "summary" && <p>{item.label}</p>}
+            </article>
+          ))}
+        </div>
       )}
     </div>
-      
   );
-};
-
-export default Excavator;
+}
